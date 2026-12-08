@@ -242,9 +242,10 @@ function loadCategories(){
   masteredQuestions = JSON.parse(localStorage.getItem(studyStorageKey("koukiMasteredQuestions"))) || [];
   const mastered = new Set(masteredQuestions);
   const summarySection=document.createElement("section");
+  summarySection.className="exam-summary-section";
   const summaryHeading=document.createElement("h3");
   summaryHeading.textContent="まとめ問題（試験対策）";
-  summaryHeading.style.cssText="margin:10px 0 6px;font-size:1rem;text-align:left;";
+  summaryHeading.className="exam-summary-heading";
   summarySection.appendChild(summaryHeading);
   const summaryCards=document.createElement("div");
   summaryCards.className="category-cards";
