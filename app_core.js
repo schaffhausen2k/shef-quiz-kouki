@@ -260,7 +260,7 @@ function loadCategories(){
     btn.innerHTML='<span class="category-name"></span><span class="category-counts"></span><span class="category-remaining"></span><span class="category-meter"><span class="category-meter-label"></span><span class="category-meter-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span class="category-meter-fill"></span></span></span>';
     btn.querySelector(".category-name").textContent=category;
     btn.querySelector(".category-counts").textContent=total?"全"+total+"問 ｜ 覚えた"+learned+"問":"準備中";
-    btn.querySelector(".category-remaining").textContent=total?"残り "+(total-learned)+"問 ›":"未登録";
+    btn.querySelector(".category-remaining").innerHTML=total?`残り <strong>${total-learned}</strong>問<span class="category-chevron" aria-hidden="true">›</span>`:"未登録";
     btn.querySelector(".category-meter-label").textContent="覚えた割合 "+percent+"％";
     btn.querySelector(".category-meter-track").setAttribute("aria-valuenow",String(percent));
     btn.querySelector(".category-meter-track").setAttribute("aria-label",category+"のまとめ問題の覚えた割合");
