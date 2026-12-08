@@ -75,9 +75,9 @@ const questionData = {
      const mode=form.elements.keywordMode.value;
      const source=category.value?questionData[category.value]:Object.values(questionData).flat();
      const all=uniqueQuizQuestions(source.filter(q=>keywordMatches(q,terms,mode)));
-     const mastered=new Set(JSON.parse(localStorage.getItem("koukiMasteredQuestions")||"[]"));
+     const mastered=new Set(JSON.parse(localStorage.getItem(studyStorageKey("koukiMasteredQuestions"))||"[]"));
      const progress=getCategoryProgress(all,mastered);
-     matches=exclude.checked?all.filter(q=>!mastered.has(q.question)):all;
+     matches=exclude.checked?all.filter(q=>!mastered.has(questionKey(q))):all;
      count.textContent=terms.length?"該当 "+all.length+"問 ｜ 覚えた "+progress.learned+"問（"+progress.percentage+"％）｜ 出題 "+matches.length+"問":"キーワードを入力してください";
      start.disabled=!matches.length;
    }
@@ -95,7 +95,7 @@ const questionData = {
      event.preventDefault();refresh();if(!matches.length)return;
      const word=input.value.trim();
      localStorage.setItem(KEYWORD_HISTORY_KEY,JSON.stringify([word,...readKeywordHistory().filter(v=>v!==word)].slice(0,10)));
-     masteredQuestions=JSON.parse(localStorage.getItem("koukiMasteredQuestions")||"[]");
+     masteredQuestions=JSON.parse(localStorage.getItem(studyStorageKey("koukiMasteredQuestions"))||"[]");
      retryMode=false;quizList=shuffle(matches);currentQuiz=0;score=0;
      area.style.display="none";document.getElementById("quizArea").style.display="block";
      document.getElementById("categoryTitle").textContent="キーワード学習："+word;
@@ -106,10 +106,19 @@ const questionData = {
    renderHistory();refresh();window.scrollTo({top:0,behavior:"auto"});
  }
 
+const summaryQuestionData = window.koukiSummaryQuestionData || {};
+let summaryMode = false;
+const studyStorageKey = key => summaryMode ? key.replace(/^kouki/, "koukiSummary") : key;
+const questionKey = q => summaryMode ? (q.id || q.question) : q.question;
+function selectStudyMode(mode){
+  summaryMode=mode;
+  masteredQuestions=JSON.parse(localStorage.getItem(studyStorageKey("koukiMasteredQuestions"))||"[]");
+  wrongQuestions=JSON.parse(localStorage.getItem(studyStorageKey("koukiWrongQuestions"))||"[]");
+}
 let currentQuiz = 0;
 let score = 0;
 let quizList = [];
-let wrongQuestions = JSON.parse(localStorage.getItem("koukiWrongQuestions")) || [];
+let wrongQuestions = JSON.parse(localStorage.getItem(studyStorageKey("koukiWrongQuestions"))) || [];
 // 過去に保存した復習問題からも選択肢先頭の丸数字を除く。
 let savedChoicesUpdated = false;
 wrongQuestions.forEach(quiz => {
@@ -122,10 +131,10 @@ wrongQuestions.forEach(quiz => {
   });
 });
 if (savedChoicesUpdated) {
-  localStorage.setItem("koukiWrongQuestions", JSON.stringify(wrongQuestions));
+  localStorage.setItem(studyStorageKey("koukiWrongQuestions"), JSON.stringify(wrongQuestions));
 }
 
-let masteredQuestions =  JSON.parse(localStorage.getItem("koukiMasteredQuestions")) || [];
+let masteredQuestions =  JSON.parse(localStorage.getItem(studyStorageKey("koukiMasteredQuestions"))) || [];
 let retryMode = false;
 let currentChoiceOrder = [];
 
@@ -185,7 +194,7 @@ function setSettingsVisible(visible){
 // 出題時と同じ「問題文」の保存キーで、現在のデータに対する進捗を計算する。
 function getCategoryProgress(questions, mastered){
   const total = questions.length;
-  const learned = questions.filter(q => mastered.has(q.question)).length;
+  const learned = questions.filter(q => mastered.has(questionKey(q))).length;
   return {
     total,
     learned,
@@ -218,6 +227,7 @@ function arrangeCategorySettings(settings){
 }
 
 function loadCategories(){
+  selectStudyMode(false);
   setSettingsVisible(true);
 
   const area = document.getElementById("categoryArea");
@@ -229,8 +239,67 @@ function loadCategories(){
     arrangeCategorySettings(settings);
     area.querySelector(".category-header").appendChild(settings);
   }
-  masteredQuestions = JSON.parse(localStorage.getItem("koukiMasteredQuestions")) || [];
+  masteredQuestions = JSON.parse(localStorage.getItem(studyStorageKey("koukiMasteredQuestions"))) || [];
   const mastered = new Set(masteredQuestions);
+  const summarySection=document.createElement("section");
+  const summaryHeading=document.createElement("h3");
+  summaryHeading.textContent="まとめ問題（試験対策）";
+  summaryHeading.style.cssText="margin:10px 0 6px;font-size:1rem;text-align:left;";
+  summarySection.appendChild(summaryHeading);
+  const summaryCards=document.createElement("div");
+  summaryCards.className="category-cards";
+  const summaryMastered=new Set(JSON.parse(localStorage.getItem("koukiSummaryMasteredQuestions")||"[]"));
+  Object.keys(questionData).forEach(category=>{
+    const questions=summaryQuestionData[category]||[];
+    const total=questions.length;
+    const learned=questions.filter(q=>summaryMastered.has(q.id||q.question)).length;
+    const percent=total?Math.round(learned/total*100):0;
+    const btn=document.createElement("button");
+    btn.type="button";btn.className="categoryBtn";
+    btn.innerHTML='<span class="category-name"></span><span class="category-counts"></span><span class="category-remaining"></span><span class="category-meter"><span class="category-meter-label"></span><span class="category-meter-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span class="category-meter-fill"></span></span></span>';
+    btn.querySelector(".category-name").textContent=category;
+    btn.querySelector(".category-counts").textContent=total?"全"+total+"問 ｜ 覚えた"+learned+"問":"準備中";
+    btn.querySelector(".category-remaining").textContent=total?"残り "+(total-learned)+"問 ›":"未登録";
+    btn.querySelector(".category-meter-label").textContent="覚えた割合 "+percent+"％";
+    btn.querySelector(".category-meter-track").setAttribute("aria-valuenow",String(percent));
+    btn.querySelector(".category-meter-track").setAttribute("aria-label",category+"のまとめ問題の覚えた割合");
+    btn.querySelector(".category-meter-fill").style.width=percent+"%";
+    if(!total){btn.disabled=true;btn.style.opacity=".55";}
+    else btn.onclick=()=>startQuiz(category,true);
+    summaryCards.appendChild(btn);
+  });
+  summarySection.appendChild(summaryCards);
+  const summaryRetry=document.createElement("button");
+  summaryRetry.type="button";summaryRetry.className="retryBtn";
+  summaryRetry.textContent="まとめ問題の間違いを再挑戦";
+  summaryRetry.onclick=()=>{
+    selectStudyMode(true);
+    const list=wrongQuestions.filter(q=>!masteredQuestions.includes(questionKey(q)));
+    if(!list.length){selectStudyMode(false);showAppNotice("まとめ問題の再挑戦対象がありません","info");return;}
+    retryMode=true;quizList=shuffle(list);currentQuiz=0;score=0;
+    area.style.display="none";document.getElementById("quizArea").style.display="block";
+    document.getElementById("categoryTitle").textContent="まとめ問題：苦手問題再挑戦";
+    document.getElementById("backCategoryBtn").style.display="block";loadQuiz();
+    window.scrollTo({top:0,behavior:"auto"});
+  };
+  summarySection.appendChild(summaryRetry);
+  const summaryReset=document.createElement("details");
+  summaryReset.className="category-master-reset";
+  summaryReset.innerHTML='<summary>まとめ問題の「覚えた」を解除</summary><label for="summaryResetCategory">解除する対象</label><select id="summaryResetCategory"><option value="">全カテゴリ</option></select><p aria-live="polite"></p><button type="button">選んだ対象の「覚えた」を解除</button>';
+  const summarySelect=summaryReset.querySelector("select");
+  Object.keys(summaryQuestionData).forEach(category=>{const option=document.createElement("option");option.value=category;option.textContent=category;summarySelect.appendChild(option);});
+  const resetSummaryButton=summaryReset.querySelector("button");
+  const summaryTargets=()=>new Set((summaryQuestionData[summarySelect.value]||[]).map(q=>q.id||q.question));
+  const summarySaved=()=>JSON.parse(localStorage.getItem("koukiSummaryMasteredQuestions")||"[]");
+  const refreshSummaryReset=()=>{const targets=summaryTargets();const count=summarySaved().filter(k=>!summarySelect.value||targets.has(k)).length;summaryReset.querySelector("p").textContent="覚えた問題："+count+"問";resetSummaryButton.disabled=!count;};
+  summarySelect.onchange=refreshSummaryReset;
+  resetSummaryButton.onclick=()=>{const category=summarySelect.value;const targets=summaryTargets();showAppConfirm({title:"まとめ問題の「覚えた」を解除",message:"「"+(category||"全カテゴリ")+"」のまとめ問題の覚えた登録を解除しますか？",confirmText:"解除する",danger:true,onConfirm:()=>{localStorage.setItem("koukiSummaryMasteredQuestions",JSON.stringify(category?summarySaved().filter(k=>!targets.has(k)):[]));loadCategories();showAppNotice("まとめ問題の覚えた登録を解除しました","success");}});};
+  refreshSummaryReset();summarySection.appendChild(summaryReset);
+  area.appendChild(summarySection);
+  const normalHeading=document.createElement("h3");
+  normalHeading.textContent="カテゴリ別学習";
+  normalHeading.style.cssText="margin:18px 0 6px;font-size:1rem;text-align:left;";
+  area.appendChild(normalHeading);
   const cards = document.createElement("div");
   cards.className = "category-cards";
   Object.keys(questionData).filter(category=>questionData[category].length>0).forEach(category => {
@@ -289,7 +358,7 @@ retryBtn.onclick = () => {
 quizList =
  shuffle(
    wrongQuestions.filter(
-     q => !masteredQuestions.includes(q.question)
+     q => !masteredQuestions.includes(questionKey(q))
    )
  );
 
@@ -357,7 +426,7 @@ const resetBtn = document.createElement("button");
 resetBtn.type = "button";
 resetBtn.textContent = "選んだ対象の「覚えた」を解除";
 const updateResetCount = () => {
-  const saved = JSON.parse(localStorage.getItem("koukiMasteredQuestions")) || [];
+  const saved = JSON.parse(localStorage.getItem(studyStorageKey("koukiMasteredQuestions"))) || [];
   const questions = new Set((questionData[select.value] || []).map(q => q.question));
   const total = new Set(select.value === "" ? saved : saved.filter(q => questions.has(q))).size;
   count.textContent = "覚えた問題：" + total + "問";
@@ -377,7 +446,7 @@ function confirmCategoryMasterReset(category){
   const allCategories = category === "";
   const target = allCategories ? "全カテゴリ" : category;
   const questions = new Set((questionData[category] || []).map(q => q.question));
-  const saved = JSON.parse(localStorage.getItem("koukiMasteredQuestions")) || [];
+  const saved = JSON.parse(localStorage.getItem(studyStorageKey("koukiMasteredQuestions"))) || [];
   const count = new Set(allCategories ? saved : saved.filter(q => questions.has(q))).size;
   if(count === 0){
     showAppNotice("選んだ対象に覚えた問題はありません", "info");
@@ -392,33 +461,36 @@ function confirmCategoryMasterReset(category){
     onConfirm: () => {
       // 確認中の変更も保持するため、保存状態を取り直す。
       masteredQuestions = allCategories ? [] :
-        (JSON.parse(localStorage.getItem("koukiMasteredQuestions")) || [])
+        (JSON.parse(localStorage.getItem(studyStorageKey("koukiMasteredQuestions"))) || [])
           .filter(q => !questions.has(q));
-      localStorage.setItem("koukiMasteredQuestions", JSON.stringify(masteredQuestions));
+      localStorage.setItem(studyStorageKey("koukiMasteredQuestions"), JSON.stringify(masteredQuestions));
       loadCategories();
       showAppNotice("「" + target + "」の覚えた登録を解除しました", "success");
     }
   });
 }
 
-function startQuiz(category){
+function startQuiz(category, isSummary=false){
 
-  masteredQuestions = JSON.parse(localStorage.getItem("koukiMasteredQuestions")) || [];
+  selectStudyMode(isSummary);
+  const source = isSummary ? summaryQuestionData : questionData;
 
   retryMode = false;
 
-  if(!questionData[category] || questionData[category].length === 0){
+  if(!source[category] || source[category].length === 0){
+    selectStudyMode(false);
     showAppNotice("このカテゴリの問題はまだ登録されていません", "info");
     return;
   }
 
   quizList = shuffle(
-    questionData[category].filter(
-      q => !masteredQuestions.includes(q.question)
+    source[category].filter(
+      q => !masteredQuestions.includes(questionKey(q))
     )
   );
 
   if(quizList.length === 0){
+    selectStudyMode(false);
     showAppNotice("このカテゴリの問題はすべて覚えた状態です", "info");
     return;
   }
@@ -429,7 +501,7 @@ function startQuiz(category){
   document.getElementById("categoryArea").style.display = "none";
   document.getElementById("quizArea").style.display = "block";
 
-  document.getElementById("categoryTitle").innerText = category;
+  document.getElementById("categoryTitle").innerText = (isSummary ? "まとめ問題：" : "") + category;
 
   document.getElementById("masterBtn").style.display = "block";
   document.getElementById("backCategoryBtn").style.display = "block";
@@ -507,12 +579,12 @@ document.getElementById("nextBtnBottom").style.display = "none";
 const masterBtn =
   document.getElementById("masterBtn");
 
-if(masteredQuestions.includes(quiz.question)){
+if(masteredQuestions.includes(questionKey(quiz))){
   masterBtn.innerText = "✓ 覚えた済み";
 }else{
   masterBtn.innerText = "✓ 覚えた";
 }
-masterBtn.setAttribute("aria-pressed", String(masteredQuestions.includes(quiz.question)));
+masterBtn.setAttribute("aria-pressed", String(masteredQuestions.includes(questionKey(quiz))));
 // 「覚えた」は採点後だけ表示する。
 masterBtn.style.display = "none";
 
@@ -568,11 +640,11 @@ function submitAnswer(){
 
     wrongQuestions =
       wrongQuestions.filter(
-        q => q.question !== quiz.question
+        q => questionKey(q) !== questionKey(quiz)
       );
 
     localStorage.setItem(
-      "koukiWrongQuestions",
+      studyStorageKey("koukiWrongQuestions"),
       JSON.stringify(wrongQuestions)
     );
 
@@ -582,13 +654,13 @@ function submitAnswer(){
 
   // 重複保存防止
   if(!wrongQuestions.some(
-    q => q.question === quiz.question
+    q => questionKey(q) === questionKey(quiz)
   )){
 
     wrongQuestions.push(quiz);
 
     localStorage.setItem(
-      "koukiWrongQuestions",
+      studyStorageKey("koukiWrongQuestions"),
       JSON.stringify(wrongQuestions)
     );
 
@@ -721,9 +793,9 @@ document.getElementById("nextBtnBottom").style.display = "none";
 function saveStats(isCorrect, quiz){
 
   let stats =
-    JSON.parse(localStorage.getItem("koukiStats") || "{}");
+    JSON.parse(localStorage.getItem(studyStorageKey("koukiStats")) || "{}");
 
-  const key = quiz.question;
+  const key = questionKey(quiz);
 
   if(!stats[key]){
 
@@ -740,7 +812,7 @@ function saveStats(isCorrect, quiz){
     stats[key].wrong++;
   }
 
-  localStorage.setItem("koukiStats", JSON.stringify(stats));
+  localStorage.setItem(studyStorageKey("koukiStats"), JSON.stringify(stats));
 
   analyzeWeakQuestions();
 
@@ -749,7 +821,7 @@ function saveStats(isCorrect, quiz){
 function analyzeWeakQuestions(){
 
   const stats =
-    JSON.parse(localStorage.getItem("koukiStats") || "{}");
+    JSON.parse(localStorage.getItem(studyStorageKey("koukiStats")) || "{}");
 
   let weak = [];
 
@@ -764,7 +836,7 @@ function analyzeWeakQuestions(){
   });
 
   localStorage.setItem(
-    "koukiWeakQuestions",
+    studyStorageKey("koukiWeakQuestions"),
     JSON.stringify(weak)
   );
 
@@ -1027,15 +1099,15 @@ function showBackCategoryDialog(){
 
 // 自動・手動で同じ保存処理を使い、現在の問題と解説は表示したままにする。
 function markQuestionMastered(quiz){
-  masteredQuestions = JSON.parse(localStorage.getItem("koukiMasteredQuestions")) || [];
-  masteredQuestions = [...new Set([...masteredQuestions, quiz.question])];
-  localStorage.setItem("koukiMasteredQuestions", JSON.stringify(masteredQuestions));
+  masteredQuestions = JSON.parse(localStorage.getItem(studyStorageKey("koukiMasteredQuestions"))) || [];
+  masteredQuestions = [...new Set([...masteredQuestions, questionKey(quiz)])];
+  localStorage.setItem(studyStorageKey("koukiMasteredQuestions"), JSON.stringify(masteredQuestions));
 
-  wrongQuestions = (JSON.parse(localStorage.getItem("koukiWrongQuestions")) || [])
-    .filter(q => q.question !== quiz.question);
-  localStorage.setItem("koukiWrongQuestions", JSON.stringify(wrongQuestions));
+  wrongQuestions = (JSON.parse(localStorage.getItem(studyStorageKey("koukiWrongQuestions"))) || [])
+    .filter(q => questionKey(q) !== questionKey(quiz));
+  localStorage.setItem(studyStorageKey("koukiWrongQuestions"), JSON.stringify(wrongQuestions));
 
-  quizList = quizList.filter((q, index) => index <= currentQuiz || q.question !== quiz.question);
+  quizList = quizList.filter((q, index) => index <= currentQuiz || questionKey(q) !== questionKey(quiz));
   const masterBtn = document.getElementById("masterBtn");
   masterBtn.innerText = "✓ 覚えた済み";
   masterBtn.setAttribute("aria-pressed", "true");
@@ -1050,18 +1122,18 @@ function setupMasterButton(){
 
     // 念のため最新状態を取得
     masteredQuestions =
-      JSON.parse(localStorage.getItem("koukiMasteredQuestions")) || [];
+      JSON.parse(localStorage.getItem(studyStorageKey("koukiMasteredQuestions"))) || [];
 
     // 既に覚えた問題なら解除
-    if(masteredQuestions.includes(quiz.question)){
+    if(masteredQuestions.includes(questionKey(quiz))){
 
       masteredQuestions =
         masteredQuestions.filter(
-          q => q !== quiz.question
+          q => q !== questionKey(quiz)
         );
 
       localStorage.setItem(
-        "koukiMasteredQuestions",
+        studyStorageKey("koukiMasteredQuestions"),
         JSON.stringify(masteredQuestions)
       );
 
