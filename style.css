@@ -582,7 +582,8 @@ button:focus-visible,.quiz-settings summary:focus-visible{outline:3px solid var(
 #keywordStart:disabled{opacity:.45;cursor:default}
 
 /* Summary amber theme */
-.exam-summary-section{
+.exam-summary-section,
+body.summary-quiz-screen{
   --summary-bg:#fff8e8;
   --summary-card:#fffdf7;
   --summary-border:#ddbb7a;
@@ -593,12 +594,15 @@ button:focus-visible,.quiz-settings summary:focus-visible{outline:3px solid var(
   --summary-hover:#ffefd0;
   --summary-retry:#986018;
   --summary-retry-text:#fff;
+}
+.exam-summary-section{
   background:var(--summary-bg);
   border:1px solid var(--summary-border);
   border-radius:14px;
   padding:10px;
 }
-body.dark .exam-summary-section{
+body.dark .exam-summary-section,
+body.dark.summary-quiz-screen{
   --summary-bg:#30291e;
   --summary-card:#392f21;
   --summary-border:#84663b;
@@ -673,3 +677,24 @@ body.dark .exam-summary-section .retryBtn{
 @media(max-width:480px){
   .exam-summary-section{padding:7px;}
 }
+
+/* Summary quiz: match the category section in light and dark modes. */
+body.summary-quiz-screen{
+  --bg:var(--summary-bg);
+  --card:var(--summary-card);
+  --border:var(--summary-border);
+  --muted:var(--summary-muted);
+  --primary:var(--summary-title);
+  --primary-strong:var(--summary-title);
+  --primary-soft:var(--summary-hover);
+  --accent:var(--summary-fill);
+  background:var(--summary-bg);
+}
+body.summary-quiz-screen #categoryTitle{color:var(--summary-title);}
+body.summary-quiz-screen #quizArea .choice:not(.correct):not(.wrong):not(.selected){background:var(--summary-card);border-color:var(--summary-border);color:var(--text);}
+body.summary-quiz-screen #quizArea .choice:not(.correct):not(.wrong):not(.selected):hover{background:var(--summary-hover);}
+body.summary-quiz-screen #quizArea .choice.selected:not(.correct):not(.wrong){background:var(--summary-hover)!important;color:var(--summary-title)!important;border:2px solid var(--summary-fill)!important;box-shadow:none;}
+body.summary-quiz-screen #quizArea .nextBtn{background:var(--summary-retry);color:var(--summary-retry-text);}
+body.summary-quiz-screen #quizArea .mainExplanation{background:var(--summary-bg);border-color:var(--summary-border);}
+body.summary-quiz-screen #quizArea .choiceExplanationItem{background:var(--summary-card);border-color:var(--summary-border);}
+body.summary-quiz-screen #quizArea .choiceExplanationTitle{color:var(--summary-title);}
