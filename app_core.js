@@ -189,6 +189,7 @@ function setSettingsVisible(visible){
   if(settings) settings.style.display = visible ? "" : "none";
   if(settings && !visible) settings.open = false;
   document.body.classList.toggle("category-screen", visible);
+  document.body.classList.toggle("summary-quiz-screen", !visible && summaryMode);
 }
 
 // 出題時と同じ「問題文」の保存キーで、現在のデータに対する進捗を計算する。
