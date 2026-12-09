@@ -629,8 +629,13 @@ body.dark .exam-summary-section .category-cards .categoryBtn{
   color:var(--summary-title);
 }
 .exam-summary-section .category-cards .categoryBtn:not(:disabled):hover,
-body.dark .exam-summary-section .category-cards .categoryBtn:not(:disabled):hover{
-  background:var(--summary-hover);
+.exam-summary-section .category-cards .categoryBtn:not(:disabled):active,
+.exam-summary-section .category-cards .categoryBtn:not(:disabled):focus,
+body.dark .exam-summary-section .category-cards .categoryBtn:not(:disabled):hover,
+body.dark .exam-summary-section .category-cards .categoryBtn:not(:disabled):active,
+body.dark .exam-summary-section .category-cards .categoryBtn:not(:disabled):focus{
+  background:var(--summary-card);
+  opacity:1;
 }
 .exam-summary-section .category-cards .categoryBtn:disabled{
   opacity:1!important;
